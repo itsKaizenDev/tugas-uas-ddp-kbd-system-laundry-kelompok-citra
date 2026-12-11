@@ -83,29 +83,45 @@ def input_ubah_angka(label, lama, minimum=0, boleh_kosong=False):
 
             return angka
 
-def tampilkan_daftar ():
-        data = query.semua_services()
+def tampilkan_daftar():
+    data = query.semua_services()
 
-        print("\n" + "-" * 40)
-        print("        Daftar Layanan ")
-        print("-" * 40)
+    print("\n" + "=" * 95)
+    print("                         DAFTAR LAYANAN")
+    print("=" * 95)
 
-        print(f"{'ID':<5} {'Kode':<10} {'Nama Layanan':<25} {'Satuan':<12} {'Harga/Satuan':<20} {'Estimasi Waktu (jam)':<15}")
+    print(
+        f"{'ID':<5}"
+        f"{'Kode':<12}"
+        f"{'Nama Layanan':<25}"
+        f"{'Satuan':<12}"
+        f"{'Harga':<20}"
+        f"{'Estimasi':<15}"
+    )
 
-        print("-" * 40)
+    print("-" * 95)
 
-        if not data:
-            print("Tidak ada data layanan.")
-        else:
-            for id_, code, name, unit, harga, jam in data:
-                harga_format = f"Rp {harga:,.0f}".replace(",", ".")   
+    if not data:
+        print("Belum ada layanan.")
+    else:
+        for id_, code, name, unit, harga, jam in data:
+
+            harga_format = f"Rp {harga:,}".replace(",", ".")
             jam_format = f"{jam} jam" if jam is not None else "-"
 
-            print(f"{id_:<5} {code:<13} {name[:24]:<25} {unit:<12} {harga_format:<20} {jam_format:<15}")
+            print(
+                f"{id_:<5}"
+                f"{code:<12}"
+                f"{name[:24]:<25}"
+                f"{unit:<12}"
+                f"{harga_format:<20}"
+                f"{jam_format:<15}"
+            )
 
-            print("=" * 40)
+    print("=" * 95)
+    print(f"Total layanan: {len(data)}")
 
-            return len(data)
+    return len(data)
 
 
 def menu_layanan():
