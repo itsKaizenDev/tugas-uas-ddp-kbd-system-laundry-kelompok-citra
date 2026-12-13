@@ -61,22 +61,28 @@ def input_ubah(label, lama, maks, boleh_kosongkan=True, telepon=False):
         return isi
 
 
-# ============================================================
-# MENU PELANGGAN (CRUD langsung di sini)
-# ============================================================
 def menu_pelanggan():
-    print("=== SISTEM LAUNDRY ===")
+    print("\n"+"=" * 40)
+    print("         SISTEM LAUNDRY    ")
     print()
+    print("         Menu Pelanggan      ")
+    print("\n"+"=" * 40)
+
+    print("\n"+"-" * 40)
     print("1. tambah pelanggan")
     print("2. lihat pelanggan")
     print("3. ubah pelanggan")
     print("4. hapus pelanggan")
     print("5. kembali ke menu utama")
+    print("\n"+"-" * 40)
     print()
     pilihan = input("Pilih menu: ").strip()
 
     if pilihan == "1": #tambah pelanggan
-        print("\n=== TAMBAH PELANGGAN ===")
+        print("\n"+"=" * 40)
+        print()
+        print("       TAMBAH PELANGGAN ")
+        print("\n"+"=" * 40)
         nama = input_baru(f"{'Nama pelanggan':<26}: ", MAKS_NAMA, wajib=True)
         alamat = input_baru(f"{'Alamat (boleh kosong)':<26}: ", MAKS_ALAMAT)
         telepon = input_baru(f"{'No. telepon (boleh kosong)':<26}: ", MAKS_TELEPON, telepon=True)
@@ -95,14 +101,21 @@ def menu_pelanggan():
             print(f"\n! Gagal menyimpan pelanggan: {e}")
 
     elif pilihan == "2":
-        print("\n=== DAFTAR PELANGGAN ===")
+        print("\n"+"=" * 40)
+        print()
+        print("       DAFTAR PELANGGAN    ")
+        print("\n"+"=" * 40)
         try:
             tampilkan_daftar()
         except DatabaseError as e:
             print(f"\n! Gagal membaca data pelanggan: {e}")
 
     elif pilihan == "3":
-        print("\n=== UBAH PELANGGAN ===") #ubah pelanggan
+        print("\n"+"=" * 40)
+        print()
+        print("       UBAH PELANGGAN    ")    #ubah pelanggan
+        print("\n"+"=" * 40)
+     
         try:
             if tampilkan_daftar() == 0:
                 return
@@ -135,9 +148,12 @@ def menu_pelanggan():
             print("\nData pelanggan berhasil diperbarui di database.")
         except DatabaseError as e:
             print(f"\n! Gagal mengubah pelanggan: {e}")
-
+    
     elif pilihan == "4": #hapus pelanggan
-        print("\n=== HAPUS PELANGGAN ===")
+        print("\n"+"=" * 40)
+        print()
+        print("       HAPUS PELANGGAN    ")
+        print("\n"+"=" * 40)
         try:
             if tampilkan_daftar() == 0:
                 return
