@@ -1,8 +1,10 @@
-"""Titik masuk aplikasi TUI Laundry (MySQL)."""
-from src.db import cek_koneksi
+from app import cek_koneksi
 from src.menu import menu_utama
 
 
 if __name__ == "__main__":
-    cek_koneksi()  # pastikan MySQL bisa diakses
-    menu_utama()
+
+    if cek_koneksi():
+        menu_utama()
+    else:
+        print("Aplikasi tidak dapat dijalankan karena database gagal terhubung.")

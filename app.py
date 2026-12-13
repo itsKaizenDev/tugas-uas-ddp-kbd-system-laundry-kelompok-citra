@@ -1,22 +1,25 @@
 import mysql.connector
 
-try:
-    conn = mysql.connector.connect(
-        host="localhost",
-        user="root",
-        password="root",
-        database="sistem_manajemen_laundry_uas_ddp_kbd"
-    )
+def cek_koneksi():
+    conn = None
 
-    if conn.is_connected():
-        print("Koneksi ke database berhasil!")
-    else:
-        print("Koneksi ke database gagal!")
+    try:
+        conn = mysql.connector.connect(
+            host="localhost",
+            user="root",
+            password="",
+            database="sistem_manajemen_laundry_uas_ddp_kbd"
+        )
 
-except mysql.connector.Error as err:
-    print("Error: {err}")
+        if conn.is_connected():
+            print("")
+            return True
 
-finally:
-    if conn.is_connected():
-        conn.close()
-        print("Koneksi ke database ditutup.")
+    except mysql.connector.Error as err:
+        print(f"Error koneksi database: {err}")
+        return False
+
+    finally:
+        if conn is not None and conn.is_connected():
+            conn.close()
+            print("")
