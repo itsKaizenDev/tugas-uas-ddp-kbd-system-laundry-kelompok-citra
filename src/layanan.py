@@ -126,16 +126,20 @@ def tampilkan_daftar():
 
 def menu_layanan():
     print("\n" + "=" * 40)
-    print("        SISTEM LAUNDRY ")
-    print("        Menu Layanan ")
+    print()
+    print("         SISTEM LAUNDRY ")
+    print("         Menu Layanan ")
+    print()
     print("=" * 40)
     print()
     print("-" * 40)
+    print()
     print("1. tambah layanan")
     print("2. lihat layanan")
     print("3. ubah layanan")
     print("4. hapus layanan")
     print("5. kembali ke menu utama")
+    print()
     print("-" * 40)
 
     

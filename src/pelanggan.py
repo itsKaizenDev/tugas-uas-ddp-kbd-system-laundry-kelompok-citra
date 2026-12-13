@@ -69,6 +69,7 @@ def menu_pelanggan():
     print("\n"+"=" * 40)
 
     print("\n"+"-" * 40)
+    print()
     print("1. tambah pelanggan")
     print("2. lihat pelanggan")
     print("3. ubah pelanggan")
