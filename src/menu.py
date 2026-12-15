@@ -1,22 +1,28 @@
+from rich.console import Console
+from rich.panel import Panel
+from rich.prompt import Prompt
+
+console = Console()
+
 
 def menu_utama():
-
     while True:
-        print("\n" + "=" * 40)
-        print()
-        print("         SISTEM LAUNDRY          ")
-        print("\n" + "=" * 40)
-        print("\n" + "-" * 40)
-        print()
-        print("1. Pelanggan")
-        print("2. Layanan")
-        print("3. Pesanan")
-        print("4. Laporan")
-        print("0. Keluar")
-        print("\n" + "-" * 40)
+        console.print()
+        console.rule("[bold cyan]SISTEM LAUNDRY[/]")
 
-        pilihan = input("Pilih menu: ")
-        print()
+        console.print(Panel.fit(
+            "[1] Pelanggan\n[2] Layanan\n[3] Pesanan\n[4] Laporan\n[0] Keluar",
+            title="[bold]Pilih Menu[/]",
+            border_style="cyan",
+        ))
+
+        pilihan = Prompt.ask(
+            "Pilih menu",
+            choices=["1", "2", "3", "4", "0"],
+            console=console,
+        )
+        console.print()
+
         if pilihan == "1":
             from src.pelanggan import menu_pelanggan
             menu_pelanggan()
@@ -32,12 +38,10 @@ def menu_utama():
         elif pilihan == "4":
             from src.laporan import menu_laporan
             menu_laporan()
-            
-        
 
         elif pilihan == "0":
-            print("Terima kasih!")
+            console.print("[bold red]Terima kasih![/]")
             break
 
         else:
-            print("Pilihan tidak valid!")
+            console.print("[bold red]Pilihan tidak valid![/]")
