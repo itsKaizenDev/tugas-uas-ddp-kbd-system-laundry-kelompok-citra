@@ -124,10 +124,13 @@ SQL_UBAH = """
     WHERE id = %s
 """
 
+
+# Menandai pesanan selesai
 SQL_SELESAI = """
-    UPDAE orders SET complete_at = NOW()
-    WHERE id = %s AND completed_at is NULL
+    UPDATE orders SET completed_at = NOW()
+    WHERE id = %s AND completed_at IS NULL
 """
+
 
 # Menghapus detail pesanan
 SQL_HAPUS_DETAIL = """
@@ -380,12 +383,14 @@ def hapus(order_id):
         if conn and conn.is_connected():
             conn.close()
 
-    def tandai_selesai(order_id):
-        conn = get_connection()
-        try:
-            cur = conn.cursor()
-            cur.execute(SQL_SELESAI, (order_id))
-            conn.commit()
-            return cur.rowcount
-        finally:
-            conn.close()
+
+def tandai_selesai(order_id):
+    """Kembalikan 1 jika berhasil, 0 jika tidak ada / sudah selesai."""
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute(SQL_SELESAI, (order_id,))
+        conn.commit()
+        return cur.rowcount
+    finally:
+        conn.close()
