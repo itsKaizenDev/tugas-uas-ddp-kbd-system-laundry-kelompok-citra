@@ -232,8 +232,7 @@ def menu_pelanggan():
             console.print(f"\n[bold red]! Gagal menghapus pelanggan: {escape(str(e))}[/]")
 
     elif pilihan == "0":
-        from src.menu import menu_utama
-        menu_utama()
+        return
 
     else:
         console.print("[bold red]Pilihan tidak valid![/]")

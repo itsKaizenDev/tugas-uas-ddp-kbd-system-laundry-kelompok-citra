@@ -43,8 +43,7 @@ def menu_laporan():
         laporan_pendapatan()
 
     elif pilihan == "0":
-        from src.menu import menu_utama
-        menu_utama()
+        return
 
     else:
         console.print("[bold red]Pilihan tidak valid![/]")

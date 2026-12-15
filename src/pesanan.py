@@ -220,8 +220,7 @@ def menu_pesanan():
             tandai_selesai()
 
         elif pilihan == "0":
-            from src.menu import menu_utama
-            menu_utama()
+            return
 
         else:
             console.print("[bold red]Pilihan tidak valid![/]")
