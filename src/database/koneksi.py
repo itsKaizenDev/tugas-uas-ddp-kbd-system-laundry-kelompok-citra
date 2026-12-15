@@ -1,10 +1,11 @@
+import os
 import mysql.connector
 
 DB_CONFIG = {
-    "host": "localhost",
-    "user": "root",
-    "password": "",                                      # isi jika MySQL pakai password
-    "database": "sistem_manajemen_laundry_uas_ddp_kbd",
+    "host": os.getenv("DB_HOST", "localhost"),
+    "user": os.getenv("DB_USER", "root"),
+    "password": os.getenv("DB_PASSWORD", ""),
+    "database": os.getenv("DB_NAME", "sistem_manajemen_laundry_uas_ddp_kbd"),
 }
 
 
