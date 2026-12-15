@@ -1,28 +1,36 @@
+from rich.console import Console
+from rich.markup import escape
+from rich.panel import Panel
+from rich.prompt import Prompt
+from rich.table import Table
 
 from src.database import query_laporan as query
 from src.database.query_laporan import DatabaseError
 
+console = Console()
+
+
 def format_rupiah(angka):
     return "Rp " + f"{angka:,}".replace(",", ".")
 
+
 def menu_laporan():
+    console.print()
+    console.rule("[bold cyan]MENU LAPORAN[/]")
 
-    print("\n" + "=" * 40)
-    print()
-    print("          SISTEM LAUNDRY")
-    print("           MENU LAPORAN")
-    print()
-    print("=" * 40)
-    print()
-    print("-" * 40)
-    print()
-    print("1. Laporan Transaksi")
-    print("2. Laporan Pesanan")
-    print("3. Kembali ke Menu Utama")
-    print()
-    print("-" * 40)
+    console.print(Panel.fit(
+        "[1] Laporan Transaksi\n"
+        "[2] Laporan Pesanan\n"
+        "[0] Kembali ke Menu Utama",
+        title="[bold]Pilih Menu[/]",
+        border_style="cyan",
+    ))
 
-    pilihan = input("Pilih menu: ").strip()
+    pilihan = Prompt.ask(
+        "Pilih menu",
+        choices=["1", "2", "0"],
+        console=console,
+    )
 
     if pilihan == "1":
         laporan_transaksi()
@@ -30,88 +38,83 @@ def menu_laporan():
     elif pilihan == "2":
         laporan_pesanan()
 
-    elif pilihan == "3":
+    elif pilihan == "0":
         from src.menu import menu_utama
         menu_utama()
 
     else:
-        print("Pilihan tidak valid!")
+        console.print("[bold red]Pilihan tidak valid![/]")
+
 
 def laporan_transaksi():
-
-    print("\n" + "=" * 75)
-    print("                         LAPORAN TRANSAKSI")
-    print("=" * 75)
+    console.print()
+    console.rule("[bold cyan]LAPORAN TRANSAKSI[/]")
 
     try:
         data = query.semua_transaksi()
 
         if not data:
-            print("Belum ada transaksi.")
+            console.print("[yellow]Belum ada transaksi.[/]")
             return
 
-        print("\n" + "-" * 75)
-
-        print(
-            f"{'Hari':<18}"
-            f"{'Jam':<15}"
-            f"{'Nama Pelanggan':<25}"
-            f"{'Total Harga':<17}"
+        table = Table(
+            title="Laporan Transaksi",
+            header_style="bold cyan",
+            caption=f"Total transaksi: {len(data)}",
         )
-
-        print("-" * 75)
+        table.add_column("Hari")
+        table.add_column("Jam")
+        table.add_column("Nama Pelanggan")
+        table.add_column("Total Harga", justify="right")
 
         for hari, jam, nama, total in data:
-
-            print(
-                f"{hari:<18}"
-                f"{jam:<15}"
-                f"{nama:<25}"
-                f"{format_rupiah(total):<17}"
+            table.add_row(
+                escape(str(hari)),
+                escape(str(jam)),
+                escape(str(nama)),
+                format_rupiah(total),
             )
 
-        print("=" * 75)
-        print(f"Total transaksi: {len(data)}")
+        console.print(table)
 
     except DatabaseError as e:
-        print(f"\nGagal menampilkan laporan transaksi: {e}")
+        console.print(f"\n[bold red]! Gagal menampilkan laporan transaksi: {escape(str(e))}[/]")
 
-    input("\nTekan Enter untuk kembali...")
+    console.input("\n[dim]Tekan Enter untuk kembali...[/]")
+
 
 def laporan_pesanan():
-
-    print("\n" + "=" * 85)
-    print("                           LAPORAN PESANAN")
-    print("=" * 85)
+    console.print()
+    console.rule("[bold cyan]LAPORAN PESANAN[/]")
 
     try:
         data = query.semua_pesanan()
 
         if not data:
-            print("Belum ada pesanan.")
+            console.print("[yellow]Belum ada pesanan.[/]")
         else:
-            print(
-                f"{'ID':<8}"
-                f"{'Nama Pelanggan':<25}"
-                f"{'Kode Pesanan':<30} "
-                f"{'Status':<20} "
+            table = Table(
+                title="Laporan Pesanan",
+                header_style="bold cyan",
+                caption=f"Total pesanan: {len(data)}",
             )
-
-            print("-" * 85)
+            table.add_column("ID", justify="right", style="cyan")
+            table.add_column("Nama Pelanggan")
+            table.add_column("Kode Pesanan")
+            table.add_column("Status")
 
             for id_, nama, code, status in data:
-                print(
-                    f"{id_:<8}"
-                    f"{nama[:24]:<25}"
-                    f"{code:<30}"
-                    f"{status:<20}"
+                table.add_row(
+                    str(id_),
+                    escape(str(nama)),
+                    escape(str(code)),
+                    escape(str(status)),
                 )
 
-            print("=" * 85)
-            print(f"Total pesanan: {len(data)}")
+            console.print(table)
 
     except DatabaseError as e:
-        print(f"\nGagal menampilkan laporan pesanan: {e}")
+        console.print(f"\n[bold red]! Gagal menampilkan laporan pesanan: {escape(str(e))}[/]")
 
-    input("\nTekan Enter untuk kembali...")
+    console.input("\n[dim]Tekan Enter untuk kembali...[/]")
 
