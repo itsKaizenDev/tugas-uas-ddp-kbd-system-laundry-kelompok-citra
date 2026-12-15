@@ -1,36 +1,42 @@
-
 from datetime import datetime, timedelta
 import uuid
+
+from rich.console import Console, Group
+from rich.markup import escape
+from rich.panel import Panel
+from rich.prompt import Confirm, Prompt
+from rich.table import Table
 
 from src.database import query_pesanan as db_pesanan
 from src.database import query_pelanggan as db_pelanggan
 from src.database import query_layanan as db_layanan
+
+console = Console()
+
 
 def rupiah(angka):
     return "Rp {:,}".format(int(angka)).replace(",", ".")
 
 
 def input_angka(pesan, minimum=0):
-
     while True:
+        isi = Prompt.ask(pesan, default="", show_default=False, console=console).strip()
         try:
-            angka = int(input(pesan))
+            angka = int(isi)
 
             if angka < minimum:
-                print(f"Minimal nilai adalah {minimum}!")
+                console.print(f"[bold red]! Minimal nilai adalah {minimum}![/]")
                 continue
 
             return angka
 
         except ValueError:
-            print("Masukkan angka yang valid!")
+            console.print("[bold red]! Masukkan angka yang valid![/]")
 
 
 def input_angka_opsional(pesan, nilai_lama):
-
     while True:
-
-        nilai = input(pesan).strip()
+        nilai = Prompt.ask(pesan, default="", show_default=False, console=console).strip()
 
         if nilai == "":
             return nilai_lama
@@ -39,109 +45,103 @@ def input_angka_opsional(pesan, nilai_lama):
             angka = int(nilai)
 
             if angka < 0:
-                print("Nilai tidak boleh negatif!")
+                console.print("[bold red]! Nilai tidak boleh negatif![/]")
                 continue
 
             return angka
 
         except ValueError:
-            print("Masukkan angka yang valid!")
+            console.print("[bold red]! Masukkan angka yang valid![/]")
+
 
 def pilih_customer():
-
     customers = db_pelanggan.semua_pelanggan()
 
     if not customers:
-        print("\nData pelanggan belum tersedia!")
+        console.print("\n[yellow]Data pelanggan belum tersedia![/]")
         return None
 
-    print("\n" + "=" * 40)
-    print("          DAFTAR PELANGGAN ")
-    print("\n" + "=" * 40)
+    console.print()
+    console.rule("[bold cyan]DAFTAR PELANGGAN[/]")
+
+    table = Table(title="Daftar Pelanggan", header_style="bold cyan")
+    table.add_column("ID", justify="right", style="cyan")
+    table.add_column("Nama")
+    table.add_column("Telepon")
 
     for item in customers:
-
-        print(
-            f"ID: {item[0]} | "
-            f"Nama: {item[1]} | "
-            f"Telepon: {item[2] or '-'}"
+        table.add_row(
+            str(item[0]),
+            escape(str(item[1])),
+            escape(str(item[2] or "-")),
         )
 
-    customer_id = input_angka(
-        "\nMasukkan ID pelanggan: ", 1
-    )
+    console.print(table)
 
-    customer = db_pelanggan.cari_pelanggan(
-        customer_id
-    )
+    customer_id = input_angka("Masukkan ID pelanggan", 1)
+    customer = db_pelanggan.cari_pelanggan(customer_id)
 
     if not customer:
-        print("Pelanggan tidak ditemukan!")
+        console.print("[bold red]! Pelanggan tidak ditemukan![/]")
         return None
 
     return customer
 
-def pilih_layanan():
 
+def pilih_layanan():
     services = db_layanan.semua_services()
 
     if not services:
-        print("\nData layanan belum tersedia!")
+        console.print("\n[yellow]Data layanan belum tersedia![/]")
         return None
 
-    print("\n" + "=" * 40)
-    print("         DAFTAR LAYANAN   ")
-    print("\n" + "=" * 40)
+    console.print()
+    console.rule("[bold cyan]DAFTAR LAYANAN[/]")
+
+    table = Table(title="Daftar Layanan", header_style="bold cyan")
+    table.add_column("ID", justify="right", style="cyan")
+    table.add_column("Kode")
+    table.add_column("Nama")
+    table.add_column("Harga", justify="right")
 
     for item in services:
-
-        print(
-            f"ID: {item[0]} | "
-            f"Kode: {item[1]} | "
-            f"Nama: {item[2]} | "
-            f"Harga: {rupiah(item[4])}/{item[3]}"
+        table.add_row(
+            str(item[0]),
+            escape(str(item[1])),
+            escape(str(item[2])),
+            f"{rupiah(item[4])}/{escape(str(item[3]))}",
         )
+
+    console.print(table)
 
     details = {}
 
-    print("\nPilih layanan yang akan dimasukkan.")
-    print("Masukkan 0 jika sudah selesai.")
+    console.print("\n[bold]Pilih layanan yang akan dimasukkan.[/]")
+    console.print("[dim]Masukkan 0 jika sudah selesai.[/]")
 
     while True:
-
-        service_id = input_angka(
-            "\nID layanan (0 untuk selesai): ", 0
-        )
+        service_id = input_angka("ID layanan (0 untuk selesai)", 0)
 
         if service_id == 0:
             break
 
         service = next(
-            (
-                item for item in services
-                if item[0] == service_id
-            ),
-            None
+            (item for item in services if item[0] == service_id),
+            None,
         )
 
         if not service:
-            print("Layanan tidak ditemukan!")
+            console.print("[bold red]! Layanan tidak ditemukan![/]")
             continue
 
-        quantity = input_angka(
-            f"Jumlah {service[3]}: ", 1
-        )
-
+        quantity = input_angka(f"Jumlah {escape(str(service[3]))}", 1)
         subtotal = quantity * service[4]
 
         # Menggabungkan layanan yang sama
         if service_id in details:
-
             details[service_id]["quantity"] += quantity
             details[service_id]["subtotal"] += subtotal
-
         else:
-
             details[service_id] = {
                 "service_id": service_id,
                 "name": service[2],
@@ -149,33 +149,26 @@ def pilih_layanan():
                 "quantity": quantity,
                 "price": service[4],
                 "subtotal": subtotal,
-                "estimated_hours": service[5]
+                "estimated_hours": service[5],
             }
 
-        print(f"{service[2]} berhasil ditambahkan.")
+        console.print(f"[green]{escape(str(service[2]))} berhasil ditambahkan.[/]")
 
     if not details:
-        print("Pesanan harus memiliki minimal satu layanan!")
+        console.print("[bold red]! Pesanan harus memiliki minimal satu layanan![/]")
         return None
 
     return list(details.values())
 
-def hitung_subtotal(details):
 
-    return sum(
-        item["subtotal"]
-        for item in details
-    )
+def hitung_subtotal(details):
+    return sum(item["subtotal"] for item in details)
 
 
 def hitung_estimasi(details):
-
     jam = max(
-        (
-            item["estimated_hours"] or 0
-            for item in details
-        ),
-        default=0
+        (item["estimated_hours"] or 0 for item in details),
+        default=0,
     )
 
     if jam > 0:
@@ -185,25 +178,25 @@ def hitung_estimasi(details):
 
 
 def menu_pesanan():
-
     while True:
+        console.print()
+        console.rule("[bold cyan]MENU PESANAN[/]")
 
-        print("\n" + "=" * 40)
-        print()
-        print("          SISTEM LAUNDRY         ")
-        print("           MENU PESANAN          ")
-        print("\n" + "=" * 40)
-        print ("\n" + "-" * 40)
-        print()
-        print("1. Tambah Pesanan")
-        print("2. Lihat Pesanan")
-        print("3. Ubah Pesanan")
-        print("4. Hapus Pesanan")
-        print("5. Kembali ke Menu Utama")
-        print ("\n"+ "-" * 40)
-        print()
+        console.print(Panel.fit(
+            "[1] Tambah Pesanan\n"
+            "[2] Lihat Pesanan\n"
+            "[3] Ubah Pesanan\n"
+            "[4] Hapus Pesanan\n"
+            "[0] Kembali ke Menu Utama",
+            title="[bold]Pilih Menu[/]",
+            border_style="cyan",
+        ))
 
-        pilihan = input("Pilih menu: ").strip()
+        pilihan = Prompt.ask(
+            "Pilih menu",
+            choices=["1", "2", "3", "4", "0"],
+            console=console,
+        )
 
         if pilihan == "1":
             tambah_pesanan()
@@ -217,88 +210,75 @@ def menu_pesanan():
         elif pilihan == "4":
             hapus_pesanan()
 
-        elif pilihan == "5":
+        elif pilihan == "0":
             from src.menu import menu_utama
             menu_utama()
 
         else:
-            print("Pilihan tidak valid!")
+            console.print("[bold red]Pilihan tidak valid![/]")
 
-        input("\nTekan ENTER untuk melanjutkan...")
+        console.input("\n[dim]Tekan ENTER untuk melanjutkan...[/]")
+
 
 def tambah_pesanan():
-
-    print("\n" + "=" * 40)
-    print()
-    print("          TAMBAH PESANAN     ")
-    print("\n" + "=" * 40)
+    console.print()
+    console.rule("[bold cyan]TAMBAH PESANAN[/]")
 
     try:
-
         # Memilih pelanggan
         customer = pilih_customer()
-
         if not customer:
             return
 
         # Memilih layanan
         details = pilih_layanan()
-
         if not details:
             return
 
         # Menghitung subtotal
         subtotal = hitung_subtotal(details)
 
-        print("\n" + "=" * 40)
-        print()
-        print("        RINCIAN PESANAN     ")
-        print("\n" + "=" * 40)
+        console.print()
+        console.rule("[bold cyan]RINCIAN PESANAN[/]")
+
+        table = Table(title="Rincian Layanan", header_style="bold cyan")
+        table.add_column("Layanan")
+        table.add_column("Jumlah", justify="right")
+        table.add_column("Subtotal", justify="right")
 
         for item in details:
-
-            print(
-                f"{item['name']} | "
-                f"{item['quantity']} {item['unit']} | "
-                f"{rupiah(item['subtotal'])}"
+            table.add_row(
+                escape(str(item["name"])),
+                f"{item['quantity']} {escape(str(item['unit']))}",
+                rupiah(item["subtotal"]),
             )
 
-        print("-----------------------------------")
-        print("Subtotal:", rupiah(subtotal))
+        console.print(table)
+        console.print(f"[bold]Subtotal:[/] [cyan]{rupiah(subtotal)}[/]")
 
         # Input diskon
         while True:
-
-            discount = input_angka(
-                "Diskon: Rp ", 0
-            )
+            discount = input_angka("Diskon (Rp)", 0)
 
             if discount <= subtotal:
                 break
 
-            print("Diskon tidak boleh melebihi subtotal!")
+            console.print("[bold red]! Diskon tidak boleh melebihi subtotal![/]")
 
         grand_total = subtotal - discount
-
-        print("Grand Total:", rupiah(grand_total))
+        console.print(f"[bold]Grand Total:[/] [cyan]{rupiah(grand_total)}[/]")
 
         # Input pembayaran
-        paid_amount = input_angka(
-            "Jumlah pembayaran: Rp ", 0
-        )
+        paid_amount = input_angka("Jumlah pembayaran (Rp)", 0)
 
-        change_amount = max(
-            paid_amount - grand_total, 0
-        )
-
-        print("Kembalian:", rupiah(change_amount))
+        change_amount = max(paid_amount - grand_total, 0)
+        console.print(f"[bold]Kembalian:[/] [green]{rupiah(change_amount)}[/]")
 
         # Input catatan
-        notes = input("Catatan: ").strip()
+        notes = Prompt.ask("Catatan", default="", show_default=False, console=console).strip()
 
         # Membuat kode pesanan otomatis
         now = datetime.now()
-
         code = (
             "ORD-"
             + now.strftime("%Y%m%d%H%M%S")
@@ -321,235 +301,204 @@ def tambah_pesanan():
             change_amount=change_amount,
             estimated_done_at=estimated_done_at,
             notes=notes or None,
-            details=details
+            details=details,
         )
 
-        print("\n" + "=" * 40)
-        print()
-        print("         PESANAN BERHASIL DITAMBAHKAN!           ")
-        print("\n" + "=" * 40)
-
-        print("ID Pesanan      :", order_id)
-        print("Kode            :", code)
-        print("Customer        :", customer[1])
-        print("Subtotal        :", rupiah(subtotal))
-        print("Diskon          :", rupiah(discount))
-        print("Grand Total     :", rupiah(grand_total))
-        print("Dibayar         :", rupiah(paid_amount))
-        print("Kembalian       :", rupiah(change_amount))
-        print("Estimasi Selesai:", estimated_done_at or "-")
-        print("Catatan         :", notes or "-")
+        console.print()
+        console.print(Panel.fit(
+            f"ID Pesanan       : [cyan]{order_id}[/]\n"
+            f"Kode             : {escape(code)}\n"
+            f"Customer         : {escape(str(customer[1]))}\n"
+            f"Subtotal         : {rupiah(subtotal)}\n"
+            f"Diskon           : {rupiah(discount)}\n"
+            f"Grand Total      : [bold]{rupiah(grand_total)}[/]\n"
+            f"Dibayar          : {rupiah(paid_amount)}\n"
+            f"Kembalian        : {rupiah(change_amount)}\n"
+            f"Estimasi Selesai : {estimated_done_at or '-'}\n"
+            f"Catatan          : {escape(notes) if notes else '-'}",
+            title="[bold green]PESANAN BERHASIL DITAMBAHKAN![/]",
+            border_style="green",
+        ))
 
     except Exception as e:
-        print("\nGagal menambahkan pesanan:", e)
+        console.print(f"\n[bold red]! Gagal menambahkan pesanan: {escape(str(e))}[/]")
+
 
 def lihat_pesanan():
-
-    print("\n" + "=" * 40)
-    print()
-    print("         DATA PESANAN            ")
-    print("\n" + "=" * 40)
+    console.print()
+    console.rule("[bold cyan]DATA PESANAN[/]")
 
     try:
-
         orders = db_pesanan.semua_pesanan()
 
         if not orders:
-            print("Belum ada data pesanan!")
+            console.print("[yellow]Belum ada data pesanan![/]")
             return
 
         for order in orders:
-
-            print("\n" + "=" * 40)
-            print("ID Pesanan :", order[0])
-            print("Kode       :", order[1])
-            print("Tanggal    :", order[2])
-            print("Customer   :", order[3])
-            print("Telepon    :", order[4] or "-")
-
-            print("\n" + "=" * 40)
-            print()
-            print("         DETAIL LAYANAN          ")
-            print("\n" + "=" * 40)
-
-            details = db_pesanan.detail_pesanan(
-                order[0]
+            info_umum = (
+                f"[bold]ID Pesanan :[/] {order[0]}\n"
+                f"[bold]Kode       :[/] {escape(str(order[1]))}\n"
+                f"[bold]Tanggal    :[/] {escape(str(order[2]))}\n"
+                f"[bold]Customer   :[/] {escape(str(order[3]))}\n"
+                f"[bold]Telepon    :[/] {escape(str(order[4] or '-'))}"
             )
 
+            details = db_pesanan.detail_pesanan(order[0])
+
             if not details:
-                print("Tidak ada detail layanan.")
+                bagian_detail = "[dim]Tidak ada detail layanan.[/]"
+            else:
+                detail_table = Table(title="Detail Layanan", header_style="bold cyan")
+                detail_table.add_column("Layanan")
+                detail_table.add_column("Jumlah", justify="right")
+                detail_table.add_column("Subtotal", justify="right")
 
-            for item in details:
+                for item in details:
+                    detail_table.add_row(
+                        escape(str(item[3])),
+                        f"{item[5]} {escape(str(item[4]))}",
+                        rupiah(item[7]),
+                    )
 
-                print(
-                    f"{item[3]} | "
-                    f"{item[5]} {item[4]} | "
-                    f"{rupiah(item[7])}"
-                )
+                bagian_detail = detail_table
 
+            pembayaran = (
+                f"[bold cyan]Pembayaran[/]\n"
+                f"Subtotal    : {rupiah(order[5])}\n"
+                f"Diskon      : {rupiah(order[6])}\n"
+                f"Grand Total : [bold]{rupiah(order[7])}[/]\n"
+                f"Dibayar     : {rupiah(order[8])}\n"
+                f"Kembalian   : {rupiah(order[9])}"
+            )
 
-            print("\n" + "=" * 40)
-            print()
-            print("         PEMBAYARAN           ")
-            print("\n" + "=" * 40)
+            status = (
+                f"[bold cyan]Status[/]\n"
+                f"Estimasi Selesai : {escape(str(order[10] or '-'))}\n"
+                f"Selesai Aktual   : {escape(str(order[11] or '-'))}\n"
+                f"Catatan          : {escape(str(order[12] or '-'))}"
+            )
 
-            print("Subtotal   :", rupiah(order[5]))
-            print("Diskon     :", rupiah(order[6]))
-            print("Grand Total:", rupiah(order[7]))
-            print("Dibayar    :", rupiah(order[8]))
-            print("Kembalian  :", rupiah(order[9]))
-
-            print("\n" + "=" * 40)
-            print()
-            print("         STATUS          ")
-            print("\n" + "=" * 40)
-
-            print("Estimasi Selesai:", order[10] or "-")
-            print("Selesai Aktual  :", order[11] or "-")
-            print("Catatan         :", order[12] or "-")
-
-        print("\n" + "=" * 40)
+            console.print(Panel(
+                Group(info_umum, bagian_detail, pembayaran, status),
+                title=f"[bold cyan]Pesanan #{order[0]} - {escape(str(order[1]))}[/]",
+                border_style="cyan",
+            ))
 
     except Exception as e:
-        print("Gagal mengambil data pesanan:", e)
+        console.print(f"[bold red]! Gagal mengambil data pesanan: {escape(str(e))}[/]")
+
 
 def ubah_pesanan():
+    console.print()
+    console.rule("[bold cyan]UBAH PESANAN[/]")
 
-    print("\n" + "=" * 40)
-    print()
-    print("         UBAH PESANAN         ")
-    print("\n" + "=" * 40)
     try:
-
-        order_id = input_angka(
-            "Masukkan ID pesanan: ", 1
-        )
-
+        order_id = input_angka("Masukkan ID pesanan", 1)
         order = db_pesanan.cari_pesanan(order_id)
 
         if not order:
-            print("Pesanan tidak ditemukan!")
+            console.print("[bold red]! Pesanan tidak ditemukan![/]")
             return
 
-        print("\nKode Pesanan:", order[2])
-        print("Customer    :", order[12])
-        print("Grand Total :", rupiah(order[6]))
+        console.print(Panel.fit(
+            f"Kode Pesanan : {escape(str(order[2]))}\n"
+            f"Customer     : {escape(str(order[12]))}\n"
+            f"Grand Total  : {rupiah(order[6])}",
+            title="[bold]Data Pesanan[/]",
+            border_style="cyan",
+        ))
 
         # Mengganti customer
-        ganti_customer = input(
-            "\nGanti customer? (y/n): "
-        ).lower().strip()
-
         customer_id = order[1]
-
-        if ganti_customer == "y":
-
+        if Confirm.ask("Ganti customer?", console=console):
             customer = pilih_customer()
-
             if not customer:
                 return
-
             customer_id = customer[0]
 
         # Menampilkan layanan lama
-        print("\n" + "=" * 40)
-        print()
-        print("         DETAIL LAYANAN SAAT INI          ")
-        print("\n" + "=" * 40)
-
         old_details = db_pesanan.detail_pesanan(order_id)
 
-        for item in old_details:
+        detail_table = Table(title="Detail Layanan Saat Ini", header_style="bold cyan")
+        detail_table.add_column("Layanan")
+        detail_table.add_column("Jumlah", justify="right")
+        detail_table.add_column("Subtotal", justify="right")
 
-            print(
-                f"{item[3]} | "
-                f"{item[5]} {item[4]} | "
-                f"{rupiah(item[7])}"
+        for item in old_details:
+            detail_table.add_row(
+                escape(str(item[3])),
+                f"{item[5]} {escape(str(item[4]))}",
+                rupiah(item[7]),
             )
 
+        console.print(detail_table)
+
         # Pilihan mengganti layanan
-        ganti_layanan = input(
-            "\nGanti daftar layanan? (y/n): "
-        ).lower().strip()
-
         new_details = None
-
-        if ganti_layanan == "y":
-
+        if Confirm.ask("Ganti daftar layanan?", console=console):
             new_details = pilih_layanan()
-
             if not new_details:
                 return
 
             subtotal = hitung_subtotal(new_details)
-
-            estimated_done_at = hitung_estimasi(
-                new_details
-            )
-
+            estimated_done_at = hitung_estimasi(new_details)
         else:
-
             subtotal = order[4]
             estimated_done_at = order[9]
 
         # Mengubah diskon
-        print("\nSubtotal:", rupiah(subtotal))
+        console.print(f"\n[bold]Subtotal:[/] [cyan]{rupiah(subtotal)}[/]")
 
         discount = input_angka_opsional(
-            f"Diskon baru [{order[5]}]: ",
-            order[5]
+            f"Diskon baru \\[{order[5]}]",
+            order[5],
         )
 
         if discount > subtotal:
-            print("Diskon tidak boleh melebihi subtotal!")
+            console.print("[bold red]! Diskon tidak boleh melebihi subtotal![/]")
             return
 
         grand_total = subtotal - discount
 
         # Mengubah pembayaran
         paid_amount = input_angka_opsional(
-            f"Pembayaran baru [{order[7]}]: ",
-            order[7]
+            f"Pembayaran baru \\[{order[7]}]",
+            order[7],
         )
 
-        change_amount = max(
-            paid_amount - grand_total, 0
-        )
+        change_amount = max(paid_amount - grand_total, 0)
 
         # Mengubah catatan
-        notes_input = input(
-            "\nCatatan baru "
-            "(Enter=pertahankan, -=kosongkan): "
+        notes_input = Prompt.ask(
+            "Catatan baru (Enter=pertahankan, -=kosongkan)",
+            default="",
+            show_default=False,
+            console=console,
         ).strip()
 
         if notes_input == "":
             notes = order[11]
-
         elif notes_input == "-":
             notes = None
-
         else:
             notes = notes_input
 
         # Konfirmasi perubahan
-        print("\n" + "=" * 40)
-        print()
-        print("         KONFIRMASI           ")
-        print("\n" + "=" * 40)
+        console.print()
+        console.print(Panel.fit(
+            f"Subtotal    : {rupiah(subtotal)}\n"
+            f"Diskon      : {rupiah(discount)}\n"
+            f"Grand Total : [bold]{rupiah(grand_total)}[/]\n"
+            f"Dibayar     : {rupiah(paid_amount)}\n"
+            f"Kembalian   : {rupiah(change_amount)}\n"
+            f"Estimasi    : {estimated_done_at or '-'}",
+            title="[bold]Konfirmasi Perubahan[/]",
+            border_style="yellow",
+        ))
 
-        print("Subtotal   :", rupiah(subtotal))
-        print("Diskon     :", rupiah(discount))
-        print("Grand Total:", rupiah(grand_total))
-        print("Dibayar    :", rupiah(paid_amount))
-        print("Kembalian  :", rupiah(change_amount))
-        print("Estimasi   :", estimated_done_at or "-")
-
-        konfirmasi = input(
-            "\nSimpan perubahan? (y/n): "
-        ).lower().strip()
-
-        if konfirmasi != "y":
-            print("Perubahan dibatalkan.")
+        if not Confirm.ask("Simpan perubahan?", console=console):
+            console.print("[yellow]Perubahan dibatalkan.[/]")
             return
 
         # Simpan perubahan ke database
@@ -563,50 +512,42 @@ def ubah_pesanan():
             change_amount=change_amount,
             estimated_done_at=estimated_done_at,
             notes=notes,
-            details=new_details
+            details=new_details,
         )
 
-        print("\nPesanan berhasil diperbarui!")
+        console.print("\n[bold green]Pesanan berhasil diperbarui![/]")
 
     except Exception as e:
-        print("Gagal mengubah pesanan:", e)
+        console.print(f"[bold red]! Gagal mengubah pesanan: {escape(str(e))}[/]")
+
 
 def hapus_pesanan():
-
-    print("\n" + "=" * 40)
-    print()
-    print("         HAPUS PESANAN           ")
-    print("\n" + "=" * 40)
+    console.print()
+    console.rule("[bold cyan]HAPUS PESANAN[/]")
 
     try:
-
-        order_id = input_angka(
-            "Masukkan ID pesanan: ", 1
-        )
-
+        order_id = input_angka("Masukkan ID pesanan", 1)
         order = db_pesanan.cari_pesanan(order_id)
 
         if not order:
-            print("Pesanan tidak ditemukan!")
+            console.print("[bold red]! Pesanan tidak ditemukan![/]")
             return
 
-        print("\nKode Pesanan:", order[2])
-        print("Customer    :", order[12])
-        print("Grand Total :", rupiah(order[6]))
+        console.print(Panel.fit(
+            f"Kode Pesanan : {escape(str(order[2]))}\n"
+            f"Customer     : {escape(str(order[12]))}\n"
+            f"Grand Total  : {rupiah(order[6])}",
+            title="[bold]Detail Pesanan[/]",
+            border_style="red",
+        ))
 
-        konfirmasi = input(
-            "\nYakin ingin menghapus pesanan? (y/n): "
-        ).lower().strip()
-
-        if konfirmasi != "y":
-            print("Penghapusan dibatalkan.")
+        if not Confirm.ask("Yakin ingin menghapus pesanan?", console=console):
+            console.print("[yellow]Penghapusan dibatalkan.[/]")
             return
 
         db_pesanan.hapus(order_id)
-
-        print("\nPesanan berhasil dihapus!")
+        console.print("\n[bold green]Pesanan berhasil dihapus![/]")
 
     except Exception as e:
-        print("Gagal menghapus pesanan:", e)
-
+        console.print(f"[bold red]! Gagal menghapus pesanan: {escape(str(e))}[/]")
 
