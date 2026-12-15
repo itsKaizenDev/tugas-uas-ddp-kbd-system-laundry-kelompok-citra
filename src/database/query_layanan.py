@@ -2,7 +2,7 @@
 import mysql.connector
 from mysql.connector import Error as MySQLError
 
-from src.database import koneksi as db
+from src.database.koneksi import get_connection
 
 
 class DatabaseError(Exception):
@@ -10,45 +10,20 @@ class DatabaseError(Exception):
 
 
 # ============================================================
-# MENGAMBIL KONEKSI DATABASE YANG SUDAH ADA
-# ============================================================
-def buat_koneksi():
-    nama_fungsi = [
-        "koneksi",
-        "buat_koneksi",
-        "get_connection",
-        "get_db_connection",
-        "get_koneksi",
-        "connect_db",
-        "create_connection"
-    ]
-
-    for nama in nama_fungsi:
-        fungsi = getattr(db, nama, None)
-
-        if callable(fungsi):
-            return fungsi()
-
-    raise DatabaseError(
-        "Fungsi koneksi tidak ditemukan di koneksi.py"
-    )
-
-
-# ============================================================
 # TAMBAH LAYANAN (INSERT)
 # ============================================================
-def tambah(code, name, unit, price_per_unit, estimated_hours):
+def tambah(code, name, unit, price_per_unit, estimated_hours, tipe):
     conn = None
     cursor = None
 
     try:
-        conn = buat_koneksi()
+        conn = get_connection()
         cursor = conn.cursor()
 
         sql = """
             INSERT INTO `services`
-            (`code`, `name`, `unit`, `price_per_unit`, `estimated_hours`)
-            VALUES (%s, %s, %s, %s, %s)
+            (`code`, `name`, `unit`, `price_per_unit`, `estimated_hours`, `type`)
+            VALUES (%s, %s, %s, %s, %s, %s)
         """
 
         values = (
@@ -56,7 +31,8 @@ def tambah(code, name, unit, price_per_unit, estimated_hours):
             name,
             unit,
             price_per_unit,
-            estimated_hours
+            estimated_hours,
+            tipe
         )
 
         cursor.execute(sql, values)
@@ -85,12 +61,12 @@ def semua_services():
     cursor = None
 
     try:
-        conn = buat_koneksi()
+        conn = get_connection()
         cursor = conn.cursor()
 
         sql = """
             SELECT id, code, name, unit, price_per_unit,
-                   estimated_hours
+                   estimated_hours, type
             FROM services
             ORDER BY id ASC
         """
@@ -118,12 +94,12 @@ def cari_layanan(id_services):
     cursor = None
 
     try:
-        conn = buat_koneksi()
+        conn = get_connection()
         cursor = conn.cursor()
 
         sql = """
             SELECT id, code, name, unit, price_per_unit,
-                   estimated_hours
+                   estimated_hours, type
             FROM services
             WHERE id = %s
         """
@@ -147,13 +123,13 @@ def cari_layanan(id_services):
 # UBAH LAYANAN (UPDATE)
 # ============================================================
 def ubah(id_services, code, name, unit,
-         price_per_unit, estimated_hours):
+         price_per_unit, estimated_hours, tipe):
 
     conn = None
     cursor = None
 
     try:
-        conn = buat_koneksi()
+        conn = get_connection()
         cursor = conn.cursor()
 
         sql = """
@@ -162,7 +138,8 @@ def ubah(id_services, code, name, unit,
                 name = %s,
                 unit = %s,
                 price_per_unit = %s,
-                estimated_hours = %s
+                estimated_hours = %s,
+                type = %s
             WHERE id = %s
         """
 
@@ -172,6 +149,7 @@ def ubah(id_services, code, name, unit,
             unit,
             price_per_unit,
             estimated_hours,
+            tipe,
             id_services
         )
 
@@ -202,7 +180,7 @@ def hapus(id_services):
     cursor = None
 
     try:
-        conn = buat_koneksi()
+        conn = get_connection()
         cursor = conn.cursor()
 
         sql = """

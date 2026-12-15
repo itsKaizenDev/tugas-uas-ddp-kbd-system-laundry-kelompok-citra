@@ -87,3 +87,42 @@ def semua_pesanan():
 
         if conn and conn.is_connected():
             conn.close()
+
+
+# ============================================================
+# PENDAPATAN PER LAYANAN (JOIN + AGREGASI + GROUP BY)
+# ============================================================
+
+def pendapatan_per_layanan():
+    conn = None
+    cursor = None
+
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+
+        sql = """
+            SELECT
+                s.name,
+                COUNT(DISTINCT od.order_id) AS jumlah_pesanan,
+                SUM(od.quantity) AS total_jumlah,
+                SUM(od.subtotal) AS pendapatan
+            FROM order_details od
+            JOIN services s ON s.id = od.service_id
+            GROUP BY s.id, s.name
+            ORDER BY pendapatan DESC
+        """
+
+        cursor.execute(sql)
+
+        return cursor.fetchall()
+
+    except MySQLError as e:
+        raise DatabaseError(str(e))
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if conn and conn.is_connected():
+            conn.close()

@@ -6,6 +6,7 @@ from rich.table import Table
 
 from src.database import query_layanan as query
 from src.database.query_layanan import DatabaseError
+from src.logika import TIPE_LAYANAN
 
 MAKS_CODE = 50
 MAKS_NAMA = 100
@@ -101,6 +102,21 @@ def input_ubah_angka(label, lama, minimum=0, boleh_kosong=False):
         return angka
 
 
+def input_tipe(lama=None):
+    while True:
+        isi = Prompt.ask(
+            f"Tipe ({'/'.join(TIPE_LAYANAN)}) \\[{lama or '-'}]",
+            default="",
+            show_default=False,
+            console=console,
+        ).strip().lower() or lama
+
+        if isi in TIPE_LAYANAN:
+            return isi
+
+        console.print("[bold red]! Ketik regular atau express![/]")
+
+
 def tampilkan_daftar():
     data = query.semua_services()
 
@@ -120,8 +136,9 @@ def tampilkan_daftar():
     table.add_column("Satuan")
     table.add_column("Harga", justify="right")
     table.add_column("Estimasi")
+    table.add_column("Tipe")
 
-    for id_, code, name, unit, harga, jam in data:
+    for id_, code, name, unit, harga, jam, tipe in data:
         harga_format = f"Rp {harga:,}".replace(",", ".")
         jam_format = f"{jam} jam" if jam is not None else "-"
         table.add_row(
@@ -131,6 +148,7 @@ def tampilkan_daftar():
             escape(unit),
             harga_format,
             jam_format,
+            escape(tipe),
         )
 
     console.print(table)
@@ -166,9 +184,10 @@ def menu_layanan():
         unit = input_teks("Satuan layanan", MAKS_UNIT)
         price_per_unit = input_angka("Harga per satuan", minimum=0)
         estimated_hours = input_angka("Estimasi waktu (jam)", minimum=1, boleh_kosong=False)
+        tipe = input_tipe()
 
         try:
-            id_baru = query.tambah(code, name, unit, price_per_unit, estimated_hours)
+            id_baru = query.tambah(code, name, unit, price_per_unit, estimated_hours, tipe)
             console.print(
                 f"\n[bold green]Layanan berhasil disimpan![/]\n"
                 f"ID Layanan: [cyan]{id_baru}[/]"
@@ -217,7 +236,7 @@ def menu_layanan():
                 console.print("[bold red]! ID Layanan tidak ditemukan.[/]")
                 return
 
-            _, code_lama, name_lama, unit_lama, harga_lama, jam_lama = data
+            _, code_lama, name_lama, unit_lama, harga_lama, jam_lama, tipe_lama = data
 
             console.print(f"\n[bold]Mengubah layanan ID {id_layanan}:[/]")
 
@@ -231,18 +250,20 @@ def menu_layanan():
                 minimum=1,
                 boleh_kosong=True,
             )
+            tipe = input_tipe(tipe_lama)
 
-            if (code, name, unit, price_per_unit, estimated_hours) == (
+            if (code, name, unit, price_per_unit, estimated_hours, tipe) == (
                 code_lama,
                 name_lama,
                 unit_lama,
                 harga_lama,
                 jam_lama,
+                tipe_lama,
             ):
                 console.print("\n[yellow]Tidak ada perubahan.[/]")
                 return
 
-            query.ubah(id_layanan, code, name, unit, price_per_unit, estimated_hours)
+            query.ubah(id_layanan, code, name, unit, price_per_unit, estimated_hours, tipe)
             console.print("\n[bold green]Data layanan berhasil diperbarui.[/]")
 
         except DatabaseError as e:
@@ -280,14 +301,15 @@ def menu_layanan():
                 console.print("[bold red]! ID layanan tidak ditemukan.[/]")
                 return
 
-            _, code, name, unit, harga, jam = data
+            _, code, name, unit, harga, jam, tipe = data
 
             console.print(Panel.fit(
                 f"Kode     : {escape(code)}\n"
                 f"Nama     : {escape(name)}\n"
                 f"Satuan   : {escape(unit)}\n"
                 f"Harga    : {f'Rp {harga:,}'.replace(',', '.')}\n"
-                f"Estimasi : {jam if jam is not None else '-'}",
+                f"Estimasi : {jam if jam is not None else '-'}\n"
+                f"Tipe     : {escape(tipe)}",
                 title="[bold]Detail Layanan[/]",
                 border_style="red",
             ))
