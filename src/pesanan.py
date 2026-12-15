@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime
 import uuid
 
 from rich.console import Console, Group
@@ -10,6 +10,8 @@ from rich.table import Table
 from src.database import query_pesanan as db_pesanan
 from src.database import query_pelanggan as db_pelanggan
 from src.database import query_layanan as db_layanan
+from src.logika import (TIPE_LAYANAN, jumlah_ditagih, hitung_subtotal,
+                        hitung_diskon, hitung_estimasi)
 
 console = Console()
 
@@ -88,17 +90,32 @@ def pilih_customer():
     return customer
 
 
+def pilih_tipe():
+    pilihan = Prompt.ask(
+        "Jenis layanan (1 = Reguler, 2 = Express)",
+        choices=["1", "2"],
+        console=console,
+    )
+    return TIPE_LAYANAN[int(pilihan) - 1]
+
+
 def pilih_layanan():
-    services = db_layanan.semua_services()
+    tipe = pilih_tipe()
+
+    # hanya layanan sesuai jenis yang dipilih
+    services = [
+        item for item in db_layanan.semua_services()
+        if item[6].lower() == tipe
+    ]
 
     if not services:
-        console.print("\n[yellow]Data layanan belum tersedia![/]")
+        console.print(f"\n[yellow]Belum ada layanan {tipe}![/]")
         return None
 
     console.print()
-    console.rule("[bold cyan]DAFTAR LAYANAN[/]")
+    console.rule(f"[bold cyan]DAFTAR LAYANAN {tipe.upper()}[/]")
 
-    table = Table(title="Daftar Layanan", header_style="bold cyan")
+    table = Table(title=f"Layanan {tipe.capitalize()}", header_style="bold cyan")
     table.add_column("ID", justify="right", style="cyan")
     table.add_column("Kode")
     table.add_column("Nama")
@@ -134,23 +151,27 @@ def pilih_layanan():
             console.print("[bold red]! Layanan tidak ditemukan![/]")
             continue
 
-        quantity = input_angka(f"Jumlah {escape(str(service[3]))}", 1)
-        subtotal = quantity * service[4]
+        jumlah = input_angka(f"Jumlah {escape(str(service[3]))}", 1)
 
         # Menggabungkan layanan yang sama
         if service_id in details:
-            details[service_id]["quantity"] += quantity
-            details[service_id]["subtotal"] += subtotal
-        else:
-            details[service_id] = {
-                "service_id": service_id,
-                "name": service[2],
-                "unit": service[3],
-                "quantity": quantity,
-                "price": service[4],
-                "subtotal": subtotal,
-                "estimated_hours": service[5],
-            }
+            jumlah += details[service_id]["quantity"]
+
+        # Cucian kiloan minimal ditagih 2 kg (aturan ada di logika.py)
+        quantity = jumlah_ditagih(jumlah, service[3])
+
+        if quantity > jumlah:
+            console.print(f"[yellow]Minimal {quantity} kg, ditagih {quantity} kg.[/]")
+
+        details[service_id] = {
+            "service_id": service_id,
+            "name": service[2],
+            "unit": service[3],
+            "quantity": quantity,
+            "price": service[4],
+            "subtotal": quantity * service[4],
+            "estimated_hours": service[5],
+        }
 
         console.print(f"[green]{escape(str(service[2]))} berhasil ditambahkan.[/]")
 
@@ -159,22 +180,6 @@ def pilih_layanan():
         return None
 
     return list(details.values())
-
-
-def hitung_subtotal(details):
-    return sum(item["subtotal"] for item in details)
-
-
-def hitung_estimasi(details):
-    jam = max(
-        (item["estimated_hours"] or 0 for item in details),
-        default=0,
-    )
-
-    if jam > 0:
-        return datetime.now() + timedelta(hours=jam)
-
-    return None
 
 
 def menu_pesanan():
@@ -187,6 +192,7 @@ def menu_pesanan():
             "[2] Lihat Pesanan\n"
             "[3] Ubah Pesanan\n"
             "[4] Hapus Pesanan\n"
+            "[5] Tandai Selesai\n"
             "[0] Kembali ke Menu Utama",
             title="[bold]Pilih Menu[/]",
             border_style="cyan",
@@ -194,7 +200,7 @@ def menu_pesanan():
 
         pilihan = Prompt.ask(
             "Pilih menu",
-            choices=["1", "2", "3", "4", "0"],
+            choices=["1", "2", "3", "4", "5", "0"],
             console=console,
         )
 
@@ -209,6 +215,9 @@ def menu_pesanan():
 
         elif pilihan == "4":
             hapus_pesanan()
+
+        elif pilihan == "5":
+            tandai_selesai()
 
         elif pilihan == "0":
             from src.menu import menu_utama
@@ -256,16 +265,11 @@ def tambah_pesanan():
         console.print(table)
         console.print(f"[bold]Subtotal:[/] [cyan]{rupiah(subtotal)}[/]")
 
-        # Input diskon
-        while True:
-            discount = input_angka("Diskon (Rp)", 0)
-
-            if discount <= subtotal:
-                break
-
-            console.print("[bold red]! Diskon tidak boleh melebihi subtotal![/]")
-
+        # Diskon otomatis: berat di atas 10 kg dapat 15% (aturan ada di logika.py)
+        discount = hitung_diskon(details)
         grand_total = subtotal - discount
+
+        console.print(f"[bold]Diskon:[/] [cyan]{rupiah(discount)}[/]")
         console.print(f"[bold]Grand Total:[/] [cyan]{rupiah(grand_total)}[/]")
 
         # Input pembayaran
@@ -447,19 +451,15 @@ def ubah_pesanan():
             subtotal = order[4]
             estimated_done_at = order[9]
 
-        # Mengubah diskon
-        console.print(f"\n[bold]Subtotal:[/] [cyan]{rupiah(subtotal)}[/]")
-
-        discount = input_angka_opsional(
-            f"Diskon baru \\[{order[5]}]",
-            order[5],
-        )
-
-        if discount > subtotal:
-            console.print("[bold red]! Diskon tidak boleh melebihi subtotal![/]")
-            return
+        # Diskon dihitung ulang otomatis hanya jika layanan diganti
+        discount = order[5]
+        if new_details:
+            discount = hitung_diskon(new_details)
 
         grand_total = subtotal - discount
+
+        console.print(f"\n[bold]Subtotal:[/] [cyan]{rupiah(subtotal)}[/]")
+        console.print(f"[bold]Diskon:[/] [cyan]{rupiah(discount)}[/]")
 
         # Mengubah pembayaran
         paid_amount = input_angka_opsional(
@@ -519,6 +519,22 @@ def ubah_pesanan():
 
     except Exception as e:
         console.print(f"[bold red]! Gagal mengubah pesanan: {escape(str(e))}[/]")
+
+
+def tandai_selesai():
+    console.print()
+    console.rule("[bold cyan]TANDAI SELESAI[/]")
+
+    order_id = input_angka("Masukkan ID pesanan", 1)
+
+    try:
+        if db_pesanan.tandai_selesai(order_id):
+            console.print("[bold green]Pesanan ditandai selesai.[/]")
+        else:
+            console.print("[yellow]Pesanan tidak ada atau sudah selesai.[/]")
+
+    except db_pesanan.DatabaseError as e:
+        console.print(f"[bold red]! Gagal menandai pesanan: {escape(str(e))}[/]")
 
 
 def hapus_pesanan():
