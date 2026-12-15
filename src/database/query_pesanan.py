@@ -124,6 +124,10 @@ SQL_UBAH = """
     WHERE id = %s
 """
 
+SQL_SELESAI = """
+    UPDAE orders SET complete_at = NOW()
+    WHERE id = %s AND completed_at is NULL
+"""
 
 # Menghapus detail pesanan
 SQL_HAPUS_DETAIL = """
@@ -374,4 +378,14 @@ def hapus(order_id):
             cur.close()
 
         if conn and conn.is_connected():
+            conn.close()
+
+    def tandai_selesai(order_id):
+        conn = get_connection()
+        try:
+            cur = conn.cursor()
+            cur.execute(SQL_SELESAI, (order_id))
+            conn.commit()
+            return cur.rowcount
+        finally:
             conn.close()
