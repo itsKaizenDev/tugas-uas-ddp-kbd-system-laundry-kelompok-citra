@@ -1,3 +1,9 @@
+from rich.console import Console
+from rich.markup import escape
+from rich.panel import Panel
+from rich.prompt import Confirm, Prompt
+from rich.table import Table
+
 from src.database import query_pelanggan as query
 from src.database.query_pelanggan import DatabaseError
 
@@ -5,19 +11,32 @@ MAKS_NAMA = 100
 MAKS_ALAMAT = 255
 MAKS_TELEPON = 20
 
+console = Console()
+
 
 def tampilkan_daftar():
     """Cetak semua pelanggan dari database. Mengembalikan jumlahnya."""
     data = query.semua_pelanggan()
 
-    print("-" * 78)
-    print(f"{'ID':<5}{'Nama':<26}{'Telepon':<17}Alamat")
-    print("-" * 78)
     if not data:
-        print("(belum ada pelanggan)")
+        console.print("[yellow](belum ada pelanggan)[/]")
+        return 0
+
+    table = Table(title="Daftar Pelanggan", header_style="bold cyan")
+    table.add_column("ID", justify="right", style="cyan")
+    table.add_column("Nama")
+    table.add_column("Telepon")
+    table.add_column("Alamat")
+
     for id_, nama, telp, alamat in data:
-        print(f"{id_:<5}{nama[:25]:<26}{(telp or '-'):<17}{alamat or '-'}")
-    print("-" * 78)
+        table.add_row(
+            str(id_),
+            escape(nama),
+            escape(telp or "-"),
+            escape(alamat or "-"),
+        )
+
+    console.print(table)
     return len(data)
 
 
@@ -28,17 +47,17 @@ def telepon_valid(teks):
 def input_baru(label, maks, wajib=False, telepon=False):
     """Input data baru. Kosong -> None (jika tidak wajib)."""
     while True:
-        isi = input(label).strip()
+        isi = Prompt.ask(label, default="", show_default=False, console=console).strip()
         if not isi:
             if wajib:
-                print("  ! Tidak boleh kosong.")
+                console.print("[bold red]! Tidak boleh kosong.[/]")
                 continue
             return None
         if len(isi) > maks:
-            print(f"  ! Maksimal {maks} karakter.")
+            console.print(f"[bold red]! Maksimal {maks} karakter.[/]")
             continue
         if telepon and not telepon_valid(isi):
-            print("  ! Hanya boleh angka, +, - dan spasi.")
+            console.print("[bold red]! Hanya boleh angka, +, - dan spasi.[/]")
             continue
         return isi
 
@@ -46,131 +65,143 @@ def input_baru(label, maks, wajib=False, telepon=False):
 def input_ubah(label, lama, maks, boleh_kosongkan=True, telepon=False):
     """Input saat mengubah data. Enter = tetap, '-' = kosongkan."""
     petunjuk = "Enter = tetap, - = kosongkan" if boleh_kosongkan else "Enter = tetap"
+    tampilan = escape(str(lama)) if lama else "-"
     while True:
-        isi = input(f"{label} [{lama if lama else '-'}] ({petunjuk}): ").strip()
+        isi = Prompt.ask(
+            f"{label} \\[{tampilan}] ({petunjuk})",
+            default="",
+            show_default=False,
+            console=console,
+        ).strip()
         if isi == "":
             return lama
         if isi == "-" and boleh_kosongkan:
             return None
         if len(isi) > maks:
-            print(f"  ! Maksimal {maks} karakter.")
+            console.print(f"[bold red]! Maksimal {maks} karakter.[/]")
             continue
         if telepon and not telepon_valid(isi):
-            print("  ! Hanya boleh angka, +, - dan spasi.")
+            console.print("[bold red]! Hanya boleh angka, +, - dan spasi.[/]")
             continue
         return isi
 
 
 def menu_pelanggan():
-    print("\n"+"=" * 40)
-    print("         SISTEM LAUNDRY    ")
-    print()
-    print("         Menu Pelanggan      ")
-    print("\n"+"=" * 40)
+    console.print()
+    console.rule("[bold cyan]MENU PELANGGAN[/]")
 
-    print("\n"+"-" * 40)
-    print()
-    print("1. tambah pelanggan")
-    print("2. lihat pelanggan")
-    print("3. ubah pelanggan")
-    print("4. hapus pelanggan")
-    print("5. kembali ke menu utama")
-    print("\n"+"-" * 40)
-    print()
-    pilihan = input("Pilih menu: ").strip()
+    console.print(Panel.fit(
+        "[1] Tambah Pelanggan\n"
+        "[2] Lihat Pelanggan\n"
+        "[3] Ubah Pelanggan\n"
+        "[4] Hapus Pelanggan\n"
+        "[0] Kembali ke Menu Utama",
+        title="[bold]Pilih Menu[/]",
+        border_style="cyan",
+    ))
 
-    if pilihan == "1": #tambah pelanggan
-        print("\n"+"=" * 40)
-        print()
-        print("       TAMBAH PELANGGAN ")
-        print("\n"+"=" * 40)
-        nama = input_baru(f"{'Nama pelanggan':<26}: ", MAKS_NAMA, wajib=True)
-        alamat = input_baru(f"{'Alamat (boleh kosong)':<26}: ", MAKS_ALAMAT)
-        telepon = input_baru(f"{'No. telepon (boleh kosong)':<26}: ", MAKS_TELEPON, telepon=True)
+    pilihan = Prompt.ask(
+        "Pilih menu",
+        choices=["1", "2", "3", "4", "0"],
+        console=console,
+    )
+
+    if pilihan == "1":  # tambah pelanggan
+        console.print()
+        console.rule("[bold cyan]TAMBAH PELANGGAN[/]")
+        nama = input_baru("Nama pelanggan", MAKS_NAMA, wajib=True)
+        alamat = input_baru("Alamat (boleh kosong)", MAKS_ALAMAT)
+        telepon = input_baru("No. telepon (boleh kosong)", MAKS_TELEPON, telepon=True)
 
         try:
             ada = query.cari_duplikat(nama, telepon)
             if ada:
-                print(f"\n! Pelanggan dengan nama dan telepon sama sudah ada (ID {ada}).")
-                if input("Tetap tambahkan? (y/n): ").strip().lower() not in ("y", "ya"):
-                    print("Dibatalkan.")
+                console.print(
+                    f"\n[bold yellow]! Pelanggan dengan nama dan telepon sama sudah ada (ID {ada}).[/]"
+                )
+                if not Confirm.ask("Tetap tambahkan?", console=console):
+                    console.print("[yellow]Dibatalkan.[/]")
                     return
 
             id_baru = query.tambah(nama, telepon, alamat)
-            print(f"\nPelanggan berhasil disimpan ke database (ID {id_baru}).")
+            console.print(f"\n[bold green]Pelanggan berhasil disimpan ke database (ID {id_baru}).[/]")
         except DatabaseError as e:
-            print(f"\n! Gagal menyimpan pelanggan: {e}")
+            console.print(f"\n[bold red]! Gagal menyimpan pelanggan: {escape(str(e))}[/]")
 
     elif pilihan == "2":
-        print("\n"+"=" * 40)
-        print()
-        print("       DAFTAR PELANGGAN    ")
-        print("\n"+"=" * 40)
+        console.print()
+        console.rule("[bold cyan]DAFTAR PELANGGAN[/]")
         try:
             tampilkan_daftar()
         except DatabaseError as e:
-            print(f"\n! Gagal membaca data pelanggan: {e}")
+            console.print(f"\n[bold red]! Gagal membaca data pelanggan: {escape(str(e))}[/]")
 
     elif pilihan == "3":
-        print("\n"+"=" * 40)
-        print()
-        print("       UBAH PELANGGAN    ")    #ubah pelanggan
-        print("\n"+"=" * 40)
-     
+        console.print()
+        console.rule("[bold cyan]UBAH PELANGGAN[/]")  # ubah pelanggan
+
         try:
             if tampilkan_daftar() == 0:
                 return
 
-            teks = input("ID pelanggan yang diubah (kosong = batal): ").strip()
+            teks = Prompt.ask(
+                "ID pelanggan yang diubah (kosong = batal)",
+                default="",
+                show_default=False,
+                console=console,
+            ).strip()
             if not teks:
-                print("Dibatalkan.")
+                console.print("[yellow]Dibatalkan.[/]")
                 return
             if not teks.isdigit():
-                print("! ID harus berupa angka.")
+                console.print("[bold red]! ID harus berupa angka.[/]")
                 return
             id_pelanggan = int(teks)
 
             data = query.cari_pelanggan(id_pelanggan)
             if not data:
-                print("! ID pelanggan tidak ditemukan.")
+                console.print("[bold red]! ID pelanggan tidak ditemukan.[/]")
                 return
 
             _, nama_lama, telp_lama, alamat_lama = data
-            print(f"\nMengubah pelanggan ID {id_pelanggan}:")
-            nama = input_ubah("Nama   ", nama_lama, MAKS_NAMA, boleh_kosongkan=False)
-            alamat = input_ubah("Alamat ", alamat_lama, MAKS_ALAMAT)
+            console.print(f"\n[bold]Mengubah pelanggan ID {id_pelanggan}:[/]")
+            nama = input_ubah("Nama", nama_lama, MAKS_NAMA, boleh_kosongkan=False)
+            alamat = input_ubah("Alamat", alamat_lama, MAKS_ALAMAT)
             telepon = input_ubah("Telepon", telp_lama, MAKS_TELEPON, telepon=True)
 
             if (nama, telepon, alamat) == (nama_lama, telp_lama, alamat_lama):
-                print("\nTidak ada perubahan.")
+                console.print("\n[yellow]Tidak ada perubahan.[/]")
                 return
 
             query.ubah(id_pelanggan, nama, telepon, alamat)
-            print("\nData pelanggan berhasil diperbarui di database.")
+            console.print("\n[bold green]Data pelanggan berhasil diperbarui di database.[/]")
         except DatabaseError as e:
-            print(f"\n! Gagal mengubah pelanggan: {e}")
-    
-    elif pilihan == "4": #hapus pelanggan
-        print("\n"+"=" * 40)
-        print()
-        print("       HAPUS PELANGGAN    ")
-        print("\n"+"=" * 40)
+            console.print(f"\n[bold red]! Gagal mengubah pelanggan: {escape(str(e))}[/]")
+
+    elif pilihan == "4":  # hapus pelanggan
+        console.print()
+        console.rule("[bold cyan]HAPUS PELANGGAN[/]")
         try:
             if tampilkan_daftar() == 0:
                 return
 
-            teks = input("ID pelanggan yang dihapus (kosong = batal): ").strip()
+            teks = Prompt.ask(
+                "ID pelanggan yang dihapus (kosong = batal)",
+                default="",
+                show_default=False,
+                console=console,
+            ).strip()
             if not teks:
-                print("Dibatalkan.")
+                console.print("[yellow]Dibatalkan.[/]")
                 return
             if not teks.isdigit():
-                print("! ID harus berupa angka.")
+                console.print("[bold red]! ID harus berupa angka.[/]")
                 return
             id_pelanggan = int(teks)
 
             data = query.cari_pelanggan(id_pelanggan)
             if not data:
-                print("! ID pelanggan tidak ditemukan.")
+                console.print("[bold red]! ID pelanggan tidak ditemukan.[/]")
                 return
 
             _, nama, telepon, alamat = data
@@ -178,23 +209,31 @@ def menu_pelanggan():
             # pelanggan yang punya transaksi tidak boleh dihapus
             jumlah_order = query.jumlah_transaksi(id_pelanggan)
             if jumlah_order > 0:
-                print(f"\n! {nama} memiliki {jumlah_order} transaksi, jadi tidak bisa dihapus")
-                print("  (riwayat transaksi harus tetap tersimpan).")
+                console.print(
+                    f"\n[bold red]! {escape(nama)} memiliki {jumlah_order} transaksi, jadi tidak bisa dihapus[/]\n"
+                    "[dim](riwayat transaksi harus tetap tersimpan).[/]"
+                )
                 return
 
-            print(f"\nPelanggan: {nama} | Telepon: {telepon or '-'} | Alamat: {alamat or '-'}")
-            if input("Yakin hapus pelanggan ini? (y/n): ").strip().lower() not in ("y", "ya"):
-                print("Dibatalkan.")
+            console.print(Panel.fit(
+                f"Nama    : {escape(nama)}\n"
+                f"Telepon : {escape(telepon or '-')}\n"
+                f"Alamat  : {escape(alamat or '-')}",
+                title="[bold]Detail Pelanggan[/]",
+                border_style="red",
+            ))
+            if not Confirm.ask("Yakin hapus pelanggan ini?", console=console):
+                console.print("[yellow]Dibatalkan.[/]")
                 return
 
             query.hapus(id_pelanggan)
-            print("\nPelanggan berhasil dihapus dari database.")
+            console.print("\n[bold green]Pelanggan berhasil dihapus dari database.[/]")
         except DatabaseError as e:
-            print(f"\n! Gagal menghapus pelanggan: {e}")
+            console.print(f"\n[bold red]! Gagal menghapus pelanggan: {escape(str(e))}[/]")
 
-    elif pilihan == "5":
+    elif pilihan == "0":
         from src.menu import menu_utama
         menu_utama()
 
     else:
-        print("Pilihan tidak valid!")
+        console.print("[bold red]Pilihan tidak valid![/]")
