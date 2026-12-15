@@ -1,3 +1,9 @@
+from rich.console import Console
+from rich.markup import escape
+from rich.panel import Panel
+from rich.prompt import Confirm, Prompt
+from rich.table import Table
+
 from src.database import query_layanan as query
 from src.database.query_layanan import DatabaseError
 
@@ -5,345 +11,302 @@ MAKS_CODE = 50
 MAKS_NAMA = 100
 MAKS_UNIT = 30
 
+console = Console()
+
+
 def input_teks(label, maks):
     while True:
-        isi = input(label).strip()
+        isi = Prompt.ask(label, default="", show_default=False, console=console).strip()
 
         if not isi:
-            print ("Tidak boleh kosong!")
+            console.print("[bold red]! Tidak boleh kosong![/]")
             continue
 
         if len(isi) > maks:
-            print(f"maksimal {maks} karakter!")
+            console.print(f"[bold red]! Maksimal {maks} karakter![/]")
             continue
         return isi
 
-    
+
 def input_angka(label, minimum=0, boleh_kosong=False):
-        while True:
-            isi = input(label).strip()
+    while True:
+        isi = Prompt.ask(label, default="", show_default=False, console=console).strip()
 
-            if not isi and boleh_kosong:
-                return None
+        if not isi and boleh_kosong:
+            return None
 
-            if not isi.isdigit():
-                print("Masukan angka yang valid!")
-                continue
+        if not isi.isdigit():
+            console.print("[bold red]! Masukkan angka yang valid![/]")
+            continue
 
-            angka = int(isi)
+        angka = int(isi)
 
-            if angka < minimum:
-                print(f"Masukan angka minimal {minimum}!")
-                continue
+        if angka < minimum:
+            console.print(f"[bold red]! Masukkan angka minimal {minimum}![/]")
+            continue
 
-            return angka
+        return angka
+
 
 def input_ubah_teks(label, lama, maks, huruf_besar=False):
-        while True:
-            isi = input(f"{label} [{lama}]: (Enter = tetap): ").strip()
+    tampilan = escape(str(lama))
+    while True:
+        isi = Prompt.ask(
+            f"{label} \\[{tampilan}] (Enter = tetap)",
+            default="",
+            show_default=False,
+            console=console,
+        ).strip()
 
-            if not isi:
-                return lama
+        if not isi:
+            return lama
 
-            if len(isi) > maks:
-                print(f"maksimal {maks} karakter!")
-                continue
+        if len(isi) > maks:
+            console.print(f"[bold red]! Maksimal {maks} karakter![/]")
+            continue
 
-            if huruf_besar:
-                isi = isi.upper()
-            return isi
+        if huruf_besar:
+            isi = isi.upper()
+        return isi
 
 
 def input_ubah_angka(label, lama, minimum=0, boleh_kosong=False):
-        tampilan = lama if lama is not None else "-"
+    tampilan = escape(str(lama)) if lama is not None else "-"
+    petunjuk = "Enter = tetap, - = kosongkan" if boleh_kosong else "Enter = tetap"
 
-        while True:
-            if boleh_kosong:
-                petunjuk = "Enter = tetap, - = kosongkan"
-            else:
-                petunjuk = "Enter = tetap"
+    while True:
+        isi = Prompt.ask(
+            f"{label} \\[{tampilan}] ({petunjuk})",
+            default="",
+            show_default=False,
+            console=console,
+        ).strip()
 
-            isi = input(f"{label} [{tampilan}]: ({petunjuk}): ").strip()
+        if not isi:
+            return lama
 
-            if not isi:
-                return lama
+        if isi == "-" and boleh_kosong:
+            return None
 
-            if isi == "-" and boleh_kosong:
-                return None
+        if not isi.isdigit():
+            console.print("[bold red]! Masukkan angka yang valid![/]")
+            continue
 
-            if not isi.isdigit():
-                print("Masukan angka yang valid!")
-                continue
+        angka = int(isi)
 
-            angka = int(isi)
+        if angka < minimum:
+            console.print(f"[bold red]! Masukkan angka minimal {minimum}![/]")
+            continue
 
-            if angka < minimum:
-                print(f"Masukan angka minimal {minimum}!")
-                continue
+        return angka
 
-            return angka
 
 def tampilkan_daftar():
     data = query.semua_services()
 
-    print("\n" + "=" * 95)
-    print("                         DAFTAR LAYANAN")
-    print("=" * 95)
-
-    print(
-        f"{'ID':<5}"
-        f"{'Kode':<12}"
-        f"{'Nama Layanan':<25}"
-        f"{'Satuan':<12}"
-        f"{'Harga':<20}"
-        f"{'Estimasi':<15}"
-    )
-
-    print("-" * 95)
-
     if not data:
-        print("Belum ada layanan.")
-    else:
-        for id_, code, name, unit, harga, jam in data:
+        console.print("[yellow]Belum ada layanan.[/]")
+        console.print("[dim]Total layanan: 0[/]")
+        return 0
 
-            harga_format = f"Rp {harga:,}".replace(",", ".")
-            jam_format = f"{jam} jam" if jam is not None else "-"
+    table = Table(
+        title="Daftar Layanan",
+        header_style="bold cyan",
+        caption=f"Total layanan: {len(data)}",
+    )
+    table.add_column("ID", justify="right", style="cyan")
+    table.add_column("Kode")
+    table.add_column("Nama Layanan")
+    table.add_column("Satuan")
+    table.add_column("Harga", justify="right")
+    table.add_column("Estimasi")
 
-            print(
-                f"{id_:<5}"
-                f"{code:<12}"
-                f"{name[:24]:<25}"
-                f"{unit:<12}"
-                f"{harga_format:<20}"
-                f"{jam_format:<15}"
-            )
+    for id_, code, name, unit, harga, jam in data:
+        harga_format = f"Rp {harga:,}".replace(",", ".")
+        jam_format = f"{jam} jam" if jam is not None else "-"
+        table.add_row(
+            str(id_),
+            escape(code),
+            escape(name),
+            escape(unit),
+            harga_format,
+            jam_format,
+        )
 
-    print("=" * 95)
-    print(f"Total layanan: {len(data)}")
-
+    console.print(table)
     return len(data)
 
 
 def menu_layanan():
-    print("\n" + "=" * 40)
-    print()
-    print("         SISTEM LAUNDRY ")
-    print("         Menu Layanan ")
-    print()
-    print("=" * 40)
-    print()
-    print("-" * 40)
-    print()
-    print("1. tambah layanan")
-    print("2. lihat layanan")
-    print("3. ubah layanan")
-    print("4. hapus layanan")
-    print("5. kembali ke menu utama")
-    print()
-    print("-" * 40)
+    console.print()
+    console.rule("[bold cyan]MENU LAYANAN[/]")
 
-    
-    pilihan = input("Pilih menu: ")
+    console.print(Panel.fit(
+        "[1] Tambah Layanan\n"
+        "[2] Lihat Layanan\n"
+        "[3] Ubah Layanan\n"
+        "[4] Hapus Layanan\n"
+        "[0] Kembali ke Menu Utama",
+        title="[bold]Pilih Menu[/]",
+        border_style="cyan",
+    ))
+
+    pilihan = Prompt.ask(
+        "Pilih menu",
+        choices=["1", "2", "3", "4", "0"],
+        console=console,
+    )
 
     if pilihan == "1":
-        print("\n" + "=" * 40)
-        print("        SISTEM LAUNDRY ")
-        print("        Tambah Layanan ")
-        print("=" * 40)
-        print()
+        console.print()
+        console.rule("[bold cyan]TAMBAH LAYANAN[/]")
 
-        code = input_teks (
-            f"{'kode layanan':<25}: ", MAKS_CODE
-        ).upper()
-
-        name = input_teks (
-            f"{'nama layanan':<25}: ", MAKS_NAMA
-        )
-
-        unit = input_teks (
-            f"{'satuan layanan':<25}: ", MAKS_UNIT)
-
-        price_per_unit = input_angka (
-            f"{'harga per satuan':<25}: ", minimum=0
-        )
-
-        estimated_hours = input_angka (
-            f"{'estimasi waktu (jam)':<25}: ", minimum=1, boleh_kosong=False
-        )
+        code = input_teks("Kode layanan", MAKS_CODE).upper()
+        name = input_teks("Nama layanan", MAKS_NAMA)
+        unit = input_teks("Satuan layanan", MAKS_UNIT)
+        price_per_unit = input_angka("Harga per satuan", minimum=0)
+        estimated_hours = input_angka("Estimasi waktu (jam)", minimum=1, boleh_kosong=False)
 
         try:
             id_baru = query.tambah(code, name, unit, price_per_unit, estimated_hours)
-
-            print(f"\nLayanan berhasil di simpan !"
-                  f"\n ID Layanan: {id_baru}")
-
+            console.print(
+                f"\n[bold green]Layanan berhasil disimpan![/]\n"
+                f"ID Layanan: [cyan]{id_baru}[/]"
+            )
         except DatabaseError as e:
-            print(f"\nGagal menyimpan layanan: {e}")
-
+            console.print(f"\n[bold red]! Gagal menyimpan layanan: {escape(str(e))}[/]")
             return
 
-
     elif pilihan == "2":
-        print("\n" + "=" * 40)
-        print("        SISTEM LAUNDRY ")
-        print("        Daftar Layanan ")
-        print("=" * 40)
-        print()
+        console.print()
+        console.rule("[bold cyan]DAFTAR LAYANAN[/]")
 
         try:
             tampilkan_daftar()
-
         except DatabaseError as e:
-            print(f"\nGagal menampilkan daftar layanan: {e}")
-
+            console.print(f"\n[bold red]! Gagal menampilkan daftar layanan: {escape(str(e))}[/]")
             return
 
     elif pilihan == "3":
-        print("\n" + "=" * 40)
-        print()
-        print("        SISTEM LAUNDRY")
-        print("          UBAH LAYANAN")
-        print("=" * 40)
-        print()
+        console.print()
+        console.rule("[bold cyan]UBAH LAYANAN[/]")
 
         try:
             if tampilkan_daftar() == 0:
                 return
 
-            teks = input("Masukkan ID: ").strip()
+            teks = Prompt.ask(
+                "Masukkan ID (kosong = batal)",
+                default="",
+                show_default=False,
+                console=console,
+            ).strip()
 
             if not teks:
-                print("Dibatalkan.")
+                console.print("[yellow]Dibatalkan.[/]")
                 return
 
             if not teks.isdigit():
-                print("ID harus berupa angka.")
+                console.print("[bold red]! ID harus berupa angka.[/]")
                 return
 
             id_layanan = int(teks)
-
             data = query.cari_layanan(id_layanan)
 
             if not data:
-                print("ID Layanan tidak ditemukan.")
+                console.print("[bold red]! ID Layanan tidak ditemukan.[/]")
                 return
 
             _, code_lama, name_lama, unit_lama, harga_lama, jam_lama = data
 
-            print(f"\nMengubah layanan ID {id_layanan}:")
+            console.print(f"\n[bold]Mengubah layanan ID {id_layanan}:[/]")
 
-            code = input_ubah_teks(
-                "Kode layanan", code_lama, MAKS_CODE,
-                huruf_besar=True
-            )
-
-            name = input_ubah_teks(
-                "Nama layanan", name_lama, MAKS_NAMA
-            )
-
-            unit = input_ubah_teks(
-                "Satuan", unit_lama, MAKS_UNIT
-            )
-
-            price_per_unit = input_ubah_angka(
-                "Harga per satuan", harga_lama,
-                minimum=0
-            )
-
+            code = input_ubah_teks("Kode layanan", code_lama, MAKS_CODE, huruf_besar=True)
+            name = input_ubah_teks("Nama layanan", name_lama, MAKS_NAMA)
+            unit = input_ubah_teks("Satuan", unit_lama, MAKS_UNIT)
+            price_per_unit = input_ubah_angka("Harga per satuan", harga_lama, minimum=0)
             estimated_hours = input_ubah_angka(
                 "Estimasi waktu (jam)",
                 jam_lama,
                 minimum=1,
-                boleh_kosong=True
+                boleh_kosong=True,
             )
 
-            if (
-                code, name, unit, price_per_unit, estimated_hours
-            ) == (
-                code_lama, name_lama, unit_lama,
-                harga_lama, jam_lama
+            if (code, name, unit, price_per_unit, estimated_hours) == (
+                code_lama,
+                name_lama,
+                unit_lama,
+                harga_lama,
+                jam_lama,
             ):
-                print("\nTidak ada perubahan.")
+                console.print("\n[yellow]Tidak ada perubahan.[/]")
                 return
 
-            query.ubah(
-                id_layanan,
-                code,
-                name,
-                unit,
-                price_per_unit,
-                estimated_hours
-            )
-
-            print("\nData layanan berhasil diperbarui.")
+            query.ubah(id_layanan, code, name, unit, price_per_unit, estimated_hours)
+            console.print("\n[bold green]Data layanan berhasil diperbarui.[/]")
 
         except DatabaseError as e:
-            print(f"\nGagal mengubah layanan: {e}")
+            console.print(f"\n[bold red]! Gagal mengubah layanan: {escape(str(e))}[/]")
 
         return
 
-
     elif pilihan == "4":
-        print("\n" +    "=" * 40)
-        print("         SISTEM LAUNDRY ")
-        print("         Hapus Layanan ")
-        print("=" * 40)
-        print()
+        console.print()
+        console.rule("[bold cyan]HAPUS LAYANAN[/]")
 
         try:
             if tampilkan_daftar() == 0:
                 return
 
-            teks = input(
-                "\nID layanan yang dihapus (kosong = batal): "
+            teks = Prompt.ask(
+                "ID layanan yang dihapus (kosong = batal)",
+                default="",
+                show_default=False,
+                console=console,
             ).strip()
 
             if not teks:
-                print("Dibatalkan.")
+                console.print("[yellow]Dibatalkan.[/]")
                 return
 
             if not teks.isdigit():
-                print("! ID harus berupa angka.")
+                console.print("[bold red]! ID harus berupa angka.[/]")
                 return
 
             id_layanan = int(teks)
-
             data = query.cari_layanan(id_layanan)
 
             if not data:
-                print("! ID layanan tidak ditemukan.")
+                console.print("[bold red]! ID layanan tidak ditemukan.[/]")
                 return
 
             _, code, name, unit, harga, jam = data
 
-            print("\nDetail layanan:")
-            print(f"Kode       : {code}")
-            print(f"Nama       : {name}")
-            print(f"Satuan     : {unit}")
-            print(f"Harga      : Rp {harga:,}".replace(",", "."))
-            print(f"Estimasi   : {jam if jam is not None else '-'}")
+            console.print(Panel.fit(
+                f"Kode     : {escape(code)}\n"
+                f"Nama     : {escape(name)}\n"
+                f"Satuan   : {escape(unit)}\n"
+                f"Harga    : {f'Rp {harga:,}'.replace(',', '.')}\n"
+                f"Estimasi : {jam if jam is not None else '-'}",
+                title="[bold]Detail Layanan[/]",
+                border_style="red",
+            ))
 
-            konfirmasi = input(
-                "\nYakin hapus layanan ini? (y/n): "
-            ).strip().lower()
-
-            if konfirmasi not in ("y", "ya"):
-                print("Dibatalkan.")
+            if not Confirm.ask("Yakin hapus layanan ini?", console=console):
+                console.print("[yellow]Dibatalkan.[/]")
                 return
 
             query.hapus(id_layanan)
-
-            print("\nLayanan berhasil dihapus.")
+            console.print("\n[bold green]Layanan berhasil dihapus.[/]")
 
         except DatabaseError as e:
-            print(f"\n! Gagal menghapus layanan: {e}")
+            console.print(f"\n[bold red]! Gagal menghapus layanan: {escape(str(e))}[/]")
 
         return
 
-
-    elif pilihan == "5":
+    elif pilihan == "0":
         return
 
     else:
-        print("Pilihan tidak valid!")
+        console.print("[bold red]Pilihan tidak valid![/]")
         return
