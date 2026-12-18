@@ -278,7 +278,7 @@ def tambah_pesanan():
         console.print(f"[bold]Kembalian:[/] [green]{rupiah(change_amount)}[/]")
 
         # Input catatan
-        notes = Prompt.ask("Catatan", default="", show_default=False, console=console).strip()
+        notes = Prompt.ask("Catatan (Opsional)", default="", show_default=False, console=console).strip()
 
         # Membuat kode pesanan otomatis
         now = datetime.now()
